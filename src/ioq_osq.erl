@@ -234,9 +234,9 @@ record_stats(Channel, Pri, T0) ->
     Now = erlang:monotonic_time(),
     Latency = erlang:convert_time_unit(
         Now - T0, native, millisecond),
-    catch couch_stats:increment_counter([couchdb, io_queue, IOClass]),
-    catch couch_stats:increment_counter([couchdb, io_queue, osproc]),
-    catch couch_stats:update_histogram([couchdb, io_queue, latency], Latency),
+    couch_stats:increment_counter([couchdb, io_queue, IOClass]),
+    couch_stats:increment_counter([couchdb, io_queue, osproc]),
+    couch_stats:update_histogram([couchdb, io_queue, latency], Latency),
     update_counter(Channel, IOClass, osproc).
 
 update_counter(Channel, IOClass, RW) ->
