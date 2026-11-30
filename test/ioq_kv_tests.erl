@@ -40,10 +40,11 @@ proper_test_() ->
 
 prop_ioq_kvs_almost_any() ->
     ?FORALL({K, V}, kvs(), begin
-        case (catch ioq_kv:put(K, V)) of
-            ok -> ioq_kv:get(K) == V;
-            {'EXIT', {invalid_term, _}} -> true;
-            _ -> false
+        try ioq_kv:put(K, V) of
+            ok -> ioq_kv:get(K) == V
+        catch
+            error:invalid_term -> true;
+            _:_ -> false
         end
     end).
 

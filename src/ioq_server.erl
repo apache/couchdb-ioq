@@ -66,8 +66,8 @@ call(Fd, Msg, Priority) ->
         true ->
             {Class, _} = analyze_priority(Priority),
             RW = rw(Msg),
-            catch couch_stats:increment_counter([couchdb, io_queue_bypassed, Class]),
-            catch couch_stats:increment_counter([couchdb, io_queue_bypassed, RW]),
+            couch_stats:increment_counter([couchdb, io_queue_bypassed, Class]),
+            couch_stats:increment_counter([couchdb, io_queue_bypassed, RW]),
             gen_server:call(Fd, Msg, infinity);
         false ->
             {Class, Channel} = analyze_priority(Priority),
@@ -199,14 +199,14 @@ update_config(State) ->
 
     DeDupe = config:get("ioq", "dedupe", "true") == "true",
 
-    P1 = to_float(catch config:get("ioq", "customer", "1.0")),
-    P2 = to_float(catch config:get("ioq", "replication", "0.001")),
-    P3 = to_float(catch config:get("ioq", "compaction", "0.0001")),
-    P4 = to_float(catch config:get("ioq", "low", "0.0001")),
+    P1 = to_float(config:get("ioq", "customer", "1.0")),
+    P2 = to_float(config:get("ioq", "replication", "0.001")),
+    P3 = to_float(config:get("ioq", "compaction", "0.0001")),
+    P4 = to_float(config:get("ioq", "low", "0.0001")),
 
-    P5 = to_float(catch config:get("ioq", "reads", "1.0")),
-    P6 = to_float(catch config:get("ioq", "writes", "1.0")),
-    P7 = to_float(catch config:get("ioq", "views", "1.0")),
+    P5 = to_float(config:get("ioq", "reads", "1.0")),
+    P6 = to_float(config:get("ioq", "writes", "1.0")),
+    P7 = to_float(config:get("ioq", "views", "1.0")),
 
     State#state{
         concurrency = Concurrency,
@@ -303,7 +303,7 @@ update_queue(#request{from=From, fd=Fd, msg={pread_iolist, Pos}}=Req, Q, DD) ->
     false ->
         queue:in(Req, Q);
     {Elem, N, #request{from=From1}=Match} ->
-        catch couch_stats:increment_counter([couchdb, io_queue, merged]),
+        couch_stats:increment_counter([couchdb, io_queue, merged]),
         Match1 = Match#request{from=append(From, From1)},
         L = element(Elem, Q),
         {H, [Match|T]} = lists:split(N, L),
@@ -442,9 +442,9 @@ submit_request(Request, State) ->
     RW = rw(Call),
     SubmitTime = erlang:monotonic_time(),
     Latency = erlang:convert_time_unit(SubmitTime - T0, native, millisecond),
-    catch couch_stats:increment_counter([couchdb, io_queue, IOClass]),
-    catch couch_stats:increment_counter([couchdb, io_queue, RW]),
-    catch couch_stats:update_histogram([couchdb, io_queue, latency], Latency),
+    couch_stats:increment_counter([couchdb, io_queue, IOClass]),
+    couch_stats:increment_counter([couchdb, io_queue, RW]),
+    couch_stats:update_histogram([couchdb, io_queue, latency], Latency),
     update_counter(Counters, Channel, IOClass, RW),
     State#state{reqs = [Request#request{tsub=SubmitTime, ref=Ref} | Reqs]}.
 
