@@ -424,7 +424,21 @@ make_next_request(State) ->
             qL=NewQL})
     end.
 
-submit_request(Request, State) ->
+submit_request(#request{fd = Fd, from = From} = Request, State) ->
+    try erlang:monitor(process, Fd) of
+        Ref ->
+            submit_request(Ref, Request, State)
+    catch
+        error:badarg ->
+            % monitor/2 raises badarg if Fd is remote and dist is not set up.
+            % expect to get a badarg and treat it as an 'EXIT' from a 'DOWN'.
+            % since we didn't process a request in this slot, process the next
+            % request.
+            reply_to_all(From, {'EXIT', noconnection}),
+            make_next_request(State)
+    end.
+
+submit_request(Ref, Request, State) ->
     #request{
         channel = Channel,
         fd = Fd,
@@ -435,7 +449,6 @@ submit_request(Request, State) ->
     #state{reqs = Reqs, counters = Counters} = State,
 
     % make the request
-    Ref = erlang:monitor(process, Fd),
     Fd ! {'$gen_call', {self(), Ref}, Call},
 
     % record some stats
