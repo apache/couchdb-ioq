@@ -437,7 +437,23 @@ make_next_request(#state{queue=HQ}=State) ->
 submit_request(Req, #state{iterations=I, resize_limit=RL}=State) when I >= RL ->
     ok = hqueue:scale_by(State#state.queue, State#state.scale_factor),
     submit_request(Req, State#state{iterations=0});
-submit_request(Req, #state{iterations=Iterations, reqs=Reqs0}=State) ->
+submit_request(#ioq_request{fd = Fd} = Req, #state{} = State) ->
+    try erlang:monitor(process, Fd) of
+        Ref ->
+            submit_request(Ref, Req, State)
+    catch
+        error:badarg ->
+            % monitor/2 raises badarg if Fd is remote and dist is not set up.
+            % expect to get a badarg and treat it as an 'EXIT' from a 'DOWN'.
+            % since we didn't process a request in this slot, process the next
+            % request.
+            couch_stats:increment_counter([couchdb, io_queue2, io_errors]),
+            make_next_request(send_response(State, Req, {'EXIT', noconnection}))
+    end.
+
+
+-spec submit_request(reference(), ioq_request(), state()) -> state().
+submit_request(Ref, Req, #state{iterations=Iterations, reqs=Reqs0}=State) ->
     #ioq_request{
         fd = Fd,
         msg = Call,
@@ -446,7 +462,6 @@ submit_request(Req, #state{iterations=Iterations, reqs=Reqs0}=State) ->
     } = Req,
 
     % make the request
-    Ref = erlang:monitor(process, Fd),
     Fd ! {'$gen_call', {self(), Ref}, Call},
 
     % record some stats
